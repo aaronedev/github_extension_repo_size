@@ -193,6 +193,19 @@ const UIManager = {
     const sizeVal = document.createElement('div');
     sizeVal.className = 'stat-value';
     sizeVal.textContent = bestFit;
+
+    // Apply color based on size
+    const sizeMb = size / 1024;
+    const sizeGb = sizeMb / 1024;
+    
+    if (sizeGb >= 1) {
+        sizeVal.style.color = '#cf222e'; // Red
+    } else if (sizeMb >= 100) {
+        sizeVal.style.color = '#dbab09'; // Orange
+    } else {
+        sizeVal.style.color = '#2ea44f'; // Green
+    }
+
     const sizeLabel = document.createElement('div');
     sizeLabel.className = 'stat-label';
     sizeLabel.textContent = 'Repository Size';
