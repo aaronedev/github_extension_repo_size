@@ -15,6 +15,20 @@
       --color-success-fg: #1a7f37;
     }
 
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --color-fg-default: #c9d1d9;
+        --color-fg-muted: #8b949e;
+        --color-fg-accent: #58a6ff;
+        --color-bg-default: #0d1117;
+        --color-bg-subtle: #161b22;
+        --color-border-default: #30363d;
+        --color-border-muted: #21262d;
+        --color-danger-fg: #f85149;
+        --color-success-fg: #3fb950;
+      }
+    }
+
     body {
       width: 320px;
       padding: 16px;
@@ -204,6 +218,8 @@
       border: 1px solid var(--color-border-default);
       border-radius: 4px;
       font-size: 12px;
+      background-color: var(--color-bg-default);
+      color: var(--color-fg-default);
     }
 
     button.action-btn {

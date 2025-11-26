@@ -233,6 +233,43 @@ const UIManager = {
     this.elements.content.appendChild(card);
   },
 
+  updateBadge(sizeInKb, tabId) {
+    const action = api.action || api.browserAction;
+    if (!action) return;
+
+    let text = '';
+    const mb = sizeInKb / 1024;
+    const gb = mb / 1024;
+
+    if (gb >= 1) {
+      if (gb >= 10) {
+        text = gb.toFixed(0) + 'G';
+      } else {
+        text = gb.toFixed(1) + 'G';
+      }
+    } else if (mb >= 1) {
+      text = Math.round(mb) + 'M';
+    } else {
+      text = Math.round(sizeInKb) + 'K';
+    }
+
+    if (text.length > 5) {
+      console.warn(`Badge text "${text}" is long and may be truncated.`);
+    }
+
+    action.setBadgeText({ text, tabId });
+
+    // Color logic: <100MB Green, 100MB-1GB Orange, >1GB Red
+    let color = '#2ea44f'; // Green
+    if (gb >= 1) {
+        color = '#cf222e'; // Red
+    } else if (mb >= 100) {
+        color = '#dbab09'; // Orange
+    }
+
+    action.setBadgeBackgroundColor({ color, tabId });
+  },
+
   showSettingsMsg(msg, isError = false) {
     const el = this.elements.settingsMsg;
     if (!el) return;
@@ -301,6 +338,9 @@ async function init() {
     try {
       const data = await GitHubService.fetchRepoDetails(repoDetails.owner, repoDetails.repo, token);
       UIManager.renderDetails(data);
+      if (tab && tab.id) {
+        UIManager.updateBadge(data.size, tab.id);
+      }
     } catch (apiError) {
       if (apiError.name === 'AbortError') {
         UIManager.renderError('Request timed out. Please try again.');
