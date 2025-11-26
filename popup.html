@@ -1,125 +1,134 @@
-<!DOCTYPE html>
+<!doctype html>
 <html>
-<head>
-  <meta charset="utf-8">
-  <style>
-    body {
-      width: 280px;
-      padding: 15px;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-      color: #24292e;
-      background-color: #ffffff;
-    }
-    h3 {
-      margin-top: 0;
-      margin-bottom: 10px;
-      font-size: 16px;
-      border-bottom: 1px solid #e1e4e8;
-      padding-bottom: 8px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-    .result {
-      font-size: 14px;
-      margin-bottom: 8px;
-    }
-    .label {
-      font-weight: 600;
-      color: #586069;
-    }
-    .value {
-      font-family: SFMono-Regular, Consolas, "Liberation Mono", Menlo, monospace;
-      color: #0366d6;
-    }
-    .error {
-      color: #cb2431;
-      font-size: 13px;
-      margin-bottom: 10px;
-      white-space: pre-wrap;
-    }
-    .loading {
-      color: #586069;
-      font-style: italic;
-    }
-    #repo-name {
-      word-break: break-all;
-      margin-bottom: 15px;
-      display: block;
-      font-weight: bold;
-    }
-    .link-button {
-      background: none;
-      border: none;
-      padding: 0;
-      font-family: inherit;
-      font-size: 12px;
-      color: #586069;
-      cursor: pointer;
-      font-weight: normal;
-    }
-    .link-button:hover {
-      color: #0366d6;
-      text-decoration: underline;
-    }
-    #settings-panel {
-      display: none;
-      margin-top: 15px;
-      padding-top: 15px;
-      border-top: 1px solid #e1e4e8;
-    }
-    .input-group {
-      margin-bottom: 10px;
-    }
-    input[type="password"] {
-      width: 100%;
-      padding: 5px;
-      margin-bottom: 5px;
-      box-sizing: border-box;
-      border: 1px solid #d1d5da;
-      border-radius: 3px;
-    }
-    button.action-btn {
-      background-color: #f6f8fa;
-      color: #24292e;
-      border: 1px solid rgba(27,31,35,0.15);
-      border-radius: 3px;
-      padding: 5px 10px;
-      font-size: 12px;
-      cursor: pointer;
-      width: 100%;
-    }
-    button.action-btn:hover {
-      background-color: #f3f4f6;
-    }
-    .success-msg {
-      color: #28a745;
-      font-size: 12px;
-      margin-top: 5px;
-    }
-  </style>
-</head>
-<body>
-  <h3>
-    Repo Size
-    <button id="settings-toggle" class="link-button">Settings</button>
-  </h3>
-  <div id="content">
-    <div class="loading">Analyzing...</div>
-  </div>
-
-  <div id="settings-panel">
-    <div class="input-group">
-      <label for="pat-input" style="display:block; font-size:12px; margin-bottom:5px;">Personal Access Token (PAT):</label>
-      <input type="password" id="pat-input" placeholder="ghp_...">
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      body {
+        width: 280px;
+        padding: 15px;
+        font-family:
+          -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        color: #24292e;
+        background-color: #ffffff;
+      }
+      h3 {
+        margin-top: 0;
+        margin-bottom: 10px;
+        font-size: 16px;
+        border-bottom: 1px solid #e1e4e8;
+        padding-bottom: 8px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+      .result {
+        font-size: 14px;
+        margin-bottom: 8px;
+      }
+      .label {
+        font-weight: 600;
+        color: #586069;
+      }
+      .value {
+        font-family: SFMono-Regular, Consolas, 'Liberation Mono', Menlo, monospace;
+        color: #0366d6;
+      }
+      .error {
+        color: #cb2431;
+        font-size: 13px;
+        margin-bottom: 10px;
+        white-space: pre-wrap;
+      }
+      .loading {
+        color: #586069;
+        font-style: italic;
+      }
+      #repo-name {
+        word-break: break-all;
+        margin-bottom: 15px;
+        display: block;
+        font-weight: bold;
+      }
+      .link-button {
+        background: none;
+        border: none;
+        padding: 0;
+        font-family: inherit;
+        font-size: 12px;
+        color: #586069;
+        cursor: pointer;
+        font-weight: normal;
+      }
+      .link-button:hover {
+        color: #0366d6;
+        text-decoration: underline;
+      }
+      #settings-panel {
+        display: none;
+        margin-top: 15px;
+        padding-top: 15px;
+        border-top: 1px solid #e1e4e8;
+      }
+      .input-group {
+        margin-bottom: 10px;
+      }
+      input[type='password'] {
+        width: 100%;
+        padding: 5px;
+        margin-bottom: 5px;
+        box-sizing: border-box;
+        border: 1px solid #d1d5da;
+        border-radius: 3px;
+      }
+      button.action-btn {
+        background-color: #f6f8fa;
+        color: #24292e;
+        border: 1px solid rgba(27, 31, 35, 0.15);
+        border-radius: 3px;
+        padding: 5px 10px;
+        font-size: 12px;
+        cursor: pointer;
+        width: 100%;
+      }
+      button.action-btn:hover {
+        background-color: #f3f4f6;
+      }
+      .success-msg {
+        color: #28a745;
+        font-size: 12px;
+        margin-top: 5px;
+      }
+    </style>
+  </head>
+  <body>
+    <h3>
+      Repo Size
+      <button id="settings-toggle" class="link-button">Settings</button>
+    </h3>
+    <div id="content">
+      <div class="loading">Analyzing...</div>
     </div>
-    <button id="save-token" class="action-btn">Save Token</button>
-    <button id="clear-token" class="action-btn" style="margin-top: 5px; background-color: #fff; color: #cb2431; border-color: #cb2431;">Remove Token</button>
-    <div id="settings-msg"></div>
-    <p style="font-size: 10px; color: #586069; margin-top: 8px;">
-      Required for private repos or to increase rate limits.
-    </p>
-  </div>
-  <script src="popup.js"></script>
-</body>
+
+    <div id="settings-panel">
+      <div class="input-group">
+        <label for="pat-input" style="display: block; font-size: 12px; margin-bottom: 5px"
+          >Personal Access Token (PAT):</label
+        >
+        <input type="password" id="pat-input" placeholder="ghp_..." />
+      </div>
+      <button id="save-token" class="action-btn">Save Token</button>
+      <button
+        id="clear-token"
+        class="action-btn"
+        style="margin-top: 5px; background-color: #fff; color: #cb2431; border-color: #cb2431"
+      >
+        Remove Token
+      </button>
+      <div id="settings-msg"></div>
+      <p style="font-size: 10px; color: #586069; margin-top: 8px">
+        Required for private repos or to increase rate limits.
+      </p>
+    </div>
+    <script src="popup.js"></script>
+  </body>
 </html>

@@ -115,16 +115,18 @@ describe('Repo Size Extension', () => {
     });
 
     test('shows error if not a GitHub url', async () => {
-        chrome.tabs.query.mockImplementation((obj, cb) => cb([{ url: 'https://google.com' }]));
+      chrome.tabs.query.mockImplementation((obj, cb) => cb([{ url: 'https://google.com' }]));
 
-        await init();
+      await init();
 
-        const errorDiv = document.querySelector('.error');
-        expect(errorDiv.textContent).toBe('Not a GitHub repository.');
+      const errorDiv = document.querySelector('.error');
+      expect(errorDiv.textContent).toBe('Not a GitHub repository.');
     });
 
     test('fetches and displays size for valid public repo', async () => {
-      chrome.tabs.query.mockImplementation((obj, cb) => cb([{ url: 'https://github.com/user/repo' }]));
+      chrome.tabs.query.mockImplementation((obj, cb) =>
+        cb([{ url: 'https://github.com/user/repo' }])
+      );
       chrome.storage.sync.get.mockImplementation((keys, cb) => cb({})); // No token
 
       global.fetch.mockResolvedValue({
@@ -137,11 +139,15 @@ describe('Repo Size Extension', () => {
       const repoName = document.getElementById('repo-name');
       expect(repoName).not.toBeNull();
       expect(repoName.textContent).toBe('user/repo');
-      expect(global.fetch).toHaveBeenCalledWith('https://api.github.com/repos/user/repo', { headers: {} });
+      expect(global.fetch).toHaveBeenCalledWith('https://api.github.com/repos/user/repo', {
+        headers: {}
+      });
     });
 
     test('uses PAT if available', async () => {
-      chrome.tabs.query.mockImplementation((obj, cb) => cb([{ url: 'https://github.com/user/private-repo' }]));
+      chrome.tabs.query.mockImplementation((obj, cb) =>
+        cb([{ url: 'https://github.com/user/private-repo' }])
+      );
       chrome.storage.sync.get.mockImplementation((keys, cb) => cb({ github_pat: 'secret_token' }));
 
       global.fetch.mockResolvedValue({
@@ -154,13 +160,15 @@ describe('Repo Size Extension', () => {
       expect(global.fetch).toHaveBeenCalledWith(
         expect.stringContaining('repos/user/private-repo'),
         expect.objectContaining({
-          headers: { 'Authorization': 'token secret_token' }
+          headers: { Authorization: 'token secret_token' }
         })
       );
     });
 
     test('handles 404 (Private/Not Found) without token', async () => {
-      chrome.tabs.query.mockImplementation((obj, cb) => cb([{ url: 'https://github.com/user/unknown' }]));
+      chrome.tabs.query.mockImplementation((obj, cb) =>
+        cb([{ url: 'https://github.com/user/unknown' }])
+      );
       chrome.storage.sync.get.mockImplementation((keys, cb) => cb({}));
 
       global.fetch.mockResolvedValue({
@@ -176,7 +184,9 @@ describe('Repo Size Extension', () => {
     });
 
     test('handles 403 (Rate Limit)', async () => {
-      chrome.tabs.query.mockImplementation((obj, cb) => cb([{ url: 'https://github.com/user/repo' }]));
+      chrome.tabs.query.mockImplementation((obj, cb) =>
+        cb([{ url: 'https://github.com/user/repo' }])
+      );
       chrome.storage.sync.get.mockImplementation((keys, cb) => cb({}));
 
       global.fetch.mockResolvedValue({

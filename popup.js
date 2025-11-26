@@ -7,25 +7,29 @@ const CONFIG = {
 };
 
 // Browser Namespace Shim
-const api = (typeof browser !== 'undefined') ? browser : (typeof chrome !== 'undefined' ? chrome : null);
+const api =
+  typeof browser !== 'undefined' ? browser : typeof chrome !== 'undefined' ? chrome : null;
 
 // --- Services ---
 
 const StorageService = {
-  get: () => new Promise((resolve) => {
-    if (!api || !api.storage) return resolve(null);
-    api.storage.sync.get([CONFIG.STORAGE_KEY], (result) => resolve(result[CONFIG.STORAGE_KEY]));
-  }),
+  get: () =>
+    new Promise((resolve) => {
+      if (!api || !api.storage) return resolve(null);
+      api.storage.sync.get([CONFIG.STORAGE_KEY], (result) => resolve(result[CONFIG.STORAGE_KEY]));
+    }),
 
-  set: (token) => new Promise((resolve) => {
-    if (!api || !api.storage) return resolve();
-    api.storage.sync.set({ [CONFIG.STORAGE_KEY]: token }, resolve);
-  }),
+  set: (token) =>
+    new Promise((resolve) => {
+      if (!api || !api.storage) return resolve();
+      api.storage.sync.set({ [CONFIG.STORAGE_KEY]: token }, resolve);
+    }),
 
-  remove: () => new Promise((resolve) => {
-    if (!api || !api.storage) return resolve();
-    api.storage.sync.remove([CONFIG.STORAGE_KEY], resolve);
-  })
+  remove: () =>
+    new Promise((resolve) => {
+      if (!api || !api.storage) return resolve();
+      api.storage.sync.remove([CONFIG.STORAGE_KEY], resolve);
+    })
 };
 
 const GitHubService = {
@@ -33,8 +37,8 @@ const GitHubService = {
     try {
       const url = new URL(urlStr);
       if (!url.hostname.includes(CONFIG.GITHUB_HOST)) return null;
-      
-      const pathParts = url.pathname.split('/').filter(p => p.length > 0);
+
+      const pathParts = url.pathname.split('/').filter((p) => p.length > 0);
       if (pathParts.length < 2) return null;
 
       return { owner: pathParts[0], repo: pathParts[1] };
@@ -44,13 +48,13 @@ const GitHubService = {
   },
 
   fetchRepoSize: async (owner, repo, token) => {
-    const headers = token ? { 'Authorization': `token ${token}` } : {};
+    const headers = token ? { Authorization: `token ${token}` } : {};
     const response = await fetch(`${CONFIG.API_BASE}/repos/${owner}/${repo}`, { headers });
-    
+
     if (!response.ok) {
       throw { status: response.status, tokenProvided: !!token };
     }
-    
+
     const data = await response.json();
     return { name: data.full_name, size: data.size };
   }
@@ -101,7 +105,7 @@ const UIManager = {
   renderSize(repoName, sizeInKb) {
     if (!this.elements.content) return;
     const bytes = sizeInKb * 1024;
-    
+
     this.elements.content.innerHTML = '';
 
     const createEl = (tag, text, className, id) => {
@@ -120,12 +124,14 @@ const UIManager = {
     };
 
     this.elements.content.appendChild(createEl('span', repoName, '', 'repo-name'));
-    
+
     // Formatting logic
-    this.elements.content.appendChild(createRow('Raw:', bytes.toLocaleString() + " Bytes"));
-    this.elements.content.appendChild(createRow('KB:', (bytes / 1024).toFixed(2) + " KB"));
-    this.elements.content.appendChild(createRow('MB:', (bytes / (1024 * 1024)).toFixed(2) + " MB"));
-    this.elements.content.appendChild(createRow('GB:', (bytes / (1024 * 1024 * 1024)).toFixed(2) + " GB"));
+    this.elements.content.appendChild(createRow('Raw:', bytes.toLocaleString() + ' Bytes'));
+    this.elements.content.appendChild(createRow('KB:', (bytes / 1024).toFixed(2) + ' KB'));
+    this.elements.content.appendChild(createRow('MB:', (bytes / (1024 * 1024)).toFixed(2) + ' MB'));
+    this.elements.content.appendChild(
+      createRow('GB:', (bytes / (1024 * 1024 * 1024)).toFixed(2) + ' GB')
+    );
 
     const hr = document.createElement('hr');
     Object.assign(hr.style, { border: '0', borderTop: '1px solid #eee', margin: '10px 0' });
@@ -139,13 +145,13 @@ const UIManager = {
     if (!el) return;
     el.textContent = msg;
     el.className = isError ? 'error' : 'success-msg';
-    setTimeout(() => el.textContent = '', 3000);
+    setTimeout(() => (el.textContent = ''), 3000);
   },
 
   toggleSettings(forceShow = false) {
     if (!this.elements.settingsPanel) return;
     const isVisible = this.elements.settingsPanel.style.display === 'block';
-    this.elements.settingsPanel.style.display = (forceShow || !isVisible) ? 'block' : 'none';
+    this.elements.settingsPanel.style.display = forceShow || !isVisible ? 'block' : 'none';
   }
 };
 
@@ -153,10 +159,13 @@ const UIManager = {
 
 async function getActiveTab() {
   return new Promise((resolve, reject) => {
-    const queryOptions = {active: true, currentWindow: true};
+    const queryOptions = { active: true, currentWindow: true };
     try {
       if (typeof browser !== 'undefined') {
-        browser.tabs.query(queryOptions).then(tabs => resolve(tabs[0])).catch(reject);
+        browser.tabs
+          .query(queryOptions)
+          .then((tabs) => resolve(tabs[0]))
+          .catch(reject);
       } else {
         chrome.tabs.query(queryOptions, (tabs) => {
           if (chrome.runtime.lastError) reject(chrome.runtime.lastError);
@@ -171,14 +180,14 @@ async function getActiveTab() {
 
 async function handleApiError(error) {
   if (error.status === 404) {
-    const msg = error.tokenProvided 
-      ? "Repository not found. Check permissions." 
-      : "Repository not found (or private).\n\nIf private, configure PAT in Settings.";
+    const msg = error.tokenProvided
+      ? 'Repository not found. Check permissions.'
+      : 'Repository not found (or private).\n\nIf private, configure PAT in Settings.';
     UIManager.renderError(msg);
   } else if (error.status === 403) {
-    UIManager.renderError("API Rate Limit exceeded or Forbidden.");
+    UIManager.renderError('API Rate Limit exceeded or Forbidden.');
   } else if (error.status === 401) {
-    UIManager.renderError("Invalid Token. Please check Settings.");
+    UIManager.renderError('Invalid Token. Please check Settings.');
   } else {
     UIManager.renderError(`GitHub API Error: ${error.status || 'Unknown'}`);
   }
@@ -187,13 +196,13 @@ async function handleApiError(error) {
 async function init() {
   try {
     const tab = await getActiveTab();
-    if (!tab || !tab.url) return UIManager.renderError("No active tab found.");
+    if (!tab || !tab.url) return UIManager.renderError('No active tab found.');
 
     const repoDetails = GitHubService.parseUrl(tab.url);
-    if (!repoDetails) return UIManager.renderError("Not a GitHub repository.");
+    if (!repoDetails) return UIManager.renderError('Not a GitHub repository.');
 
     const token = await StorageService.get();
-    
+
     UIManager.renderLoading();
 
     try {
@@ -207,7 +216,7 @@ async function init() {
       }
     }
   } catch (error) {
-    UIManager.renderError(error.message || "An unexpected error occurred.");
+    UIManager.renderError(error.message || 'An unexpected error occurred.');
   }
 }
 
@@ -219,7 +228,7 @@ function bindEvents() {
       e.preventDefault();
       UIManager.toggleSettings();
       if (UIManager.elements.settingsPanel.style.display === 'block') {
-        StorageService.get().then(token => {
+        StorageService.get().then((token) => {
           if (token && patInput) patInput.value = token;
         });
       }
@@ -231,7 +240,7 @@ function bindEvents() {
       if (!patInput) return;
       const token = patInput.value.trim();
       if (!token) return UIManager.showSettingsMsg('Token cannot be empty', true);
-      
+
       await StorageService.set(token);
       UIManager.showSettingsMsg('Token saved!');
       init(); // Reload
@@ -266,7 +275,7 @@ if (typeof module !== 'undefined') {
   module.exports = {
     formatBytes,
     displayError: UIManager.renderError.bind(UIManager), // Alias for backward compat in tests
-    displaySize: UIManager.renderSize.bind(UIManager),   // Alias for backward compat in tests
+    displaySize: UIManager.renderSize.bind(UIManager), // Alias for backward compat in tests
     init,
     setupDOM,
     // Expose internals if needed for advanced testing
