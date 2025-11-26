@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <style>
+    body {
+      width: 250px;
+      padding: 15px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      color: #24292e;
+      background-color: #ffffff;
+    }
+    h3 {
+      margin-top: 0;
+      margin-bottom: 10px;
+      font-size: 16px;
+      border-bottom: 1px solid #e1e4e8;
+      padding-bottom: 8px;
+    }
+    .result {
+      font-size: 14px;
+      margin-bottom: 8px;
+    }
+    .label {
+      font-weight: 600;
+      color: #586069;
+    }
+    .value {
+      font-family: SFMono-Regular, Consolas, "Liberation Mono", Menlo, monospace;
+      color: #0366d6;
+    }
+    .error {
+      color: #cb2431;
+      font-size: 13px;
+    }
+    .loading {
+      color: #586069;
+      font-style: italic;
+    }
+    #repo-name {
+      word-break: break-all;
+      margin-bottom: 15px;
+      display: block;
+      font-weight: bold;
+    }
+  </style>
+</head>
+<body>
+  <h3>Repo Size</h3>
+  <div id="content">
+    <div class="loading">Analyzing...</div>
+  </div>
+  <script src="popup.js"></script>
+</body>
+</html>

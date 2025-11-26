@@ -1,0 +1,19 @@
+{
+  "manifest_version": 3,
+  "name": "GitHub Repo Size",
+  "version": "1.0",
+  "description": "Displays the size of the current GitHub repository.",
+  "permissions": [
+    "activeTab"
+  ],
+  "host_permissions": [
+    "https://api.github.com/*"
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_icon": "icons/icon.svg"
+  },
+  "icons": {
+    "48": "icons/icon.svg"
+  }
+}
