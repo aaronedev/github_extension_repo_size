@@ -19,7 +19,12 @@ function formatBytes(bytes, decimals = 2) {
 }
 
 function displayError(message) {
-  contentDiv.innerHTML = `<div class="error">${message}</div>`;
+  contentDiv.innerHTML = '';
+  const errorDiv = document.createElement('div');
+  errorDiv.className = 'error';
+  errorDiv.style.whiteSpace = 'pre-wrap'; // Handle newlines
+  errorDiv.textContent = message;
+  contentDiv.appendChild(errorDiv);
 }
 
 function displaySize(repoName, sizeInKb) {
@@ -29,16 +34,42 @@ function displaySize(repoName, sizeInKb) {
   const sizeGB = (bytes / (1024 * 1024 * 1024)).toFixed(2) + " GB";
   const sizeBytes = bytes.toLocaleString() + " Bytes";
 
-  const html = `
-    <span id="repo-name">${repoName}</span>
-    <div class="result"><span class="label">Raw:</span> <span class="value">${sizeBytes}</span></div>
-    <div class="result"><span class="label">KB:</span> <span class="value">${sizeKB}</span></div>
-    <div class="result"><span class="label">MB:</span> <span class="value">${sizeMB}</span></div>
-    <div class="result"><span class="label">GB:</span> <span class="value">${sizeGB}</span></div>
-    <hr style="border: 0; border-top: 1px solid #eee; margin: 10px 0;">
-    <div class="result"><span class="label">Best Fit:</span> <span class="value">${formatBytes(bytes)}</span></div>
-  `;
-  contentDiv.innerHTML = html;
+  contentDiv.innerHTML = '';
+
+  const nameSpan = document.createElement('span');
+  nameSpan.id = 'repo-name';
+  nameSpan.textContent = repoName;
+  contentDiv.appendChild(nameSpan);
+
+  const createRow = (label, value) => {
+    const div = document.createElement('div');
+    div.className = 'result';
+    
+    const labelSpan = document.createElement('span');
+    labelSpan.className = 'label';
+    labelSpan.textContent = label + ' ';
+    
+    const valueSpan = document.createElement('span');
+    valueSpan.className = 'value';
+    valueSpan.textContent = value;
+    
+    div.appendChild(labelSpan);
+    div.appendChild(valueSpan);
+    return div;
+  };
+
+  contentDiv.appendChild(createRow('Raw:', sizeBytes));
+  contentDiv.appendChild(createRow('KB:', sizeKB));
+  contentDiv.appendChild(createRow('MB:', sizeMB));
+  contentDiv.appendChild(createRow('GB:', sizeGB));
+
+  const hr = document.createElement('hr');
+  hr.style.border = '0';
+  hr.style.borderTop = '1px solid #eee';
+  hr.style.margin = '10px 0';
+  contentDiv.appendChild(hr);
+
+  contentDiv.appendChild(createRow('Best Fit:', formatBytes(bytes)));
 }
 
 function getActiveTab() {
@@ -94,7 +125,7 @@ saveBtn.addEventListener('click', () => {
   api.storage.sync.set({ github_pat: token }, () => {
     showMsg('Token saved!');
     // Reload data if we are on a repo page
-    init(); 
+    init();
   });
 });
 
@@ -129,7 +160,7 @@ async function init() {
 
     const owner = pathParts[0];
     const repo = pathParts[1];
-    
+
     // Check if there is a token
     const token = await getStoredToken();
     const headers = {};
@@ -142,11 +173,11 @@ async function init() {
     contentDiv.innerHTML = '<div class="loading">Analyzing...</div>';
 
     const response = await fetch(apiUrl, { headers });
-    
+
     if (!response.ok) {
       if (response.status === 404) {
         if (!token) {
-            throw new Error("Repository not found (or private). <br><br>If private, configure PAT in Settings.");
+            throw new Error("Repository not found (or private).\n\nIf private, configure PAT in Settings.");
         } else {
             throw new Error("Repository not found. Check permissions.");
         }
