@@ -16,7 +16,12 @@ const StorageService = {
   get: () =>
     new Promise((resolve) => {
       if (!api || !api.storage) return resolve(null);
-      api.storage.sync.get([CONFIG.STORAGE_KEY], (result) => resolve(result[CONFIG.STORAGE_KEY]));
+      api.storage.sync.get([CONFIG.STORAGE_KEY], (result) => {
+        if (api.runtime.lastError) {
+          return resolve(null);
+        }
+        resolve(result ? result[CONFIG.STORAGE_KEY] : null);
+      });
     }),
 
   set: (token) =>
@@ -47,16 +52,45 @@ const GitHubService = {
     }
   },
 
-  fetchRepoSize: async (owner, repo, token) => {
-    const headers = token ? { Authorization: `token ${token}` } : {};
-    const response = await fetch(`${CONFIG.API_BASE}/repos/${owner}/${repo}`, { headers });
+  fetchRepoDetails: async (owner, repo, token) => {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 8000); // 8s timeout for multiple reqs
 
-    if (!response.ok) {
-      throw { status: response.status, tokenProvided: !!token };
+    try {
+      const headers = token ? { Authorization: `token ${token}` } : {};
+      const signal = controller.signal;
+
+      const [repoRes, commitRes] = await Promise.all([
+        fetch(`${CONFIG.API_BASE}/repos/${owner}/${repo}`, { headers, signal }),
+        fetch(`${CONFIG.API_BASE}/repos/${owner}/${repo}/commits?per_page=1`, { headers, signal })
+      ]);
+
+      if (!repoRes.ok) {
+        throw { status: repoRes.status, tokenProvided: !!token };
+      }
+
+      const repoData = await repoRes.json();
+      let lastCommit = null;
+
+      if (commitRes.ok) {
+        const commitData = await commitRes.json();
+        if (Array.isArray(commitData) && commitData.length > 0) {
+          lastCommit = {
+            sha: commitData[0].sha.substring(0, 7),
+            date: commitData[0].commit.author.date
+          };
+        }
+      }
+
+      return { 
+        name: repoData.full_name, 
+        size: repoData.size,
+        pushed_at: repoData.pushed_at,
+        lastCommit 
+      };
+    } finally {
+      clearTimeout(timeoutId);
     }
-
-    const data = await response.json();
-    return { name: data.full_name, size: data.size };
   }
 };
 
@@ -69,6 +103,34 @@ function formatBytes(bytes, decimals = CONFIG.DECIMALS) {
   const sizes = ['Bytes', 'KB', 'MB', 'GB', 'TB', 'PB', 'EB', 'ZB', 'YB'];
   const i = Math.floor(Math.log(bytes) / Math.log(k));
   return parseFloat((bytes / Math.pow(k, i)).toFixed(dm)) + ' ' + sizes[i];
+}
+
+function timeAgo(dateString) {
+  const date = new Date(dateString);
+  const now = new Date();
+  const seconds = Math.floor((now - date) / 1000);
+
+  let interval = Math.floor(seconds / 31536000);
+  if (interval > 1) return interval + " years ago";
+  if (interval === 1) return interval + " year ago";
+
+  interval = Math.floor(seconds / 2592000);
+  if (interval > 1) return interval + " months ago";
+  if (interval === 1) return interval + " month ago";
+
+  interval = Math.floor(seconds / 86400);
+  if (interval > 1) return interval + " days ago";
+  if (interval === 1) return interval + " day ago";
+
+  interval = Math.floor(seconds / 3600);
+  if (interval > 1) return interval + " hours ago";
+  if (interval === 1) return interval + " hour ago";
+
+  interval = Math.floor(seconds / 60);
+  if (interval > 1) return interval + " minutes ago";
+  if (interval === 1) return interval + " minute ago";
+
+  return Math.floor(seconds) + " seconds ago";
 }
 
 // --- View / UI ---
@@ -92,52 +154,83 @@ const UIManager = {
     if (!this.elements.content) return;
     this.elements.content.innerHTML = '';
     const errorDiv = document.createElement('div');
-    errorDiv.className = 'error';
+    errorDiv.className = 'error-card';
     errorDiv.textContent = message;
     this.elements.content.appendChild(errorDiv);
   },
 
   renderLoading() {
     if (!this.elements.content) return;
-    this.elements.content.innerHTML = '<div class="loading">Analyzing...</div>';
+    this.elements.content.innerHTML = `
+      <div class="loading-container">
+        <div class="spinner"></div>
+        <div class="loading-text">Analyzing Repository...</div>
+      </div>`;
   },
 
-  renderSize(repoName, sizeInKb) {
+  renderDetails(data) {
     if (!this.elements.content) return;
-    const bytes = sizeInKb * 1024;
+    const { name, size, lastCommit, pushed_at } = data;
+    const bytes = size * 1024;
+    const bestFit = formatBytes(bytes);
 
     this.elements.content.innerHTML = '';
 
-    const createEl = (tag, text, className, id) => {
-      const el = document.createElement(tag);
-      if (text) el.textContent = text;
-      if (className) el.className = className;
-      if (id) el.id = id;
-      return el;
+    const card = document.createElement('div');
+    card.className = 'repo-card';
+
+    // Header
+    const header = document.createElement('div');
+    header.className = 'repo-header';
+    const title = document.createElement('h2');
+    title.textContent = name;
+    header.appendChild(title);
+    card.appendChild(header);
+
+    // Main Stat (Size)
+    const mainStat = document.createElement('div');
+    mainStat.className = 'main-stat';
+    const sizeVal = document.createElement('div');
+    sizeVal.className = 'stat-value';
+    sizeVal.textContent = bestFit;
+    const sizeLabel = document.createElement('div');
+    sizeLabel.className = 'stat-label';
+    sizeLabel.textContent = 'Repository Size';
+    mainStat.appendChild(sizeVal);
+    mainStat.appendChild(sizeLabel);
+    card.appendChild(mainStat);
+
+    // Stats Grid
+    const grid = document.createElement('div');
+    grid.className = 'stats-grid';
+
+    // Helper for grid items
+    const addGridItem = (label, value, isCode = false) => {
+      const item = document.createElement('div');
+      item.className = 'grid-item';
+      const lbl = document.createElement('div');
+      lbl.className = 'grid-label';
+      lbl.textContent = label;
+      const val = document.createElement('div');
+      val.className = isCode ? 'grid-value code-font' : 'grid-value';
+      val.textContent = value;
+      item.appendChild(lbl);
+      item.appendChild(val);
+      grid.appendChild(item);
     };
 
-    const createRow = (label, value) => {
-      const div = createEl('div', '', 'result');
-      div.appendChild(createEl('span', label + ' ', 'label'));
-      div.appendChild(createEl('span', value, 'value'));
-      return div;
-    };
+    addGridItem('Raw Size', bytes.toLocaleString() + ' Bytes');
+    
+    if (lastCommit) {
+        addGridItem('Latest Commit', lastCommit.sha, true);
+        addGridItem('Last Updated', timeAgo(lastCommit.date));
+    } else {
+        // Fallback if commits endpoint failed or empty
+        addGridItem('Last Pushed', timeAgo(pushed_at));
+    }
 
-    this.elements.content.appendChild(createEl('span', repoName, '', 'repo-name'));
-
-    // Formatting logic
-    this.elements.content.appendChild(createRow('Raw:', bytes.toLocaleString() + ' Bytes'));
-    this.elements.content.appendChild(createRow('KB:', (bytes / 1024).toFixed(2) + ' KB'));
-    this.elements.content.appendChild(createRow('MB:', (bytes / (1024 * 1024)).toFixed(2) + ' MB'));
-    this.elements.content.appendChild(
-      createRow('GB:', (bytes / (1024 * 1024 * 1024)).toFixed(2) + ' GB')
-    );
-
-    const hr = document.createElement('hr');
-    Object.assign(hr.style, { border: '0', borderTop: '1px solid #eee', margin: '10px 0' });
-    this.elements.content.appendChild(hr);
-
-    this.elements.content.appendChild(createRow('Best Fit:', formatBytes(bytes)));
+    card.appendChild(grid);
+    this.elements.content.appendChild(card);
   },
 
   showSettingsMsg(msg, isError = false) {
@@ -206,10 +299,12 @@ async function init() {
     UIManager.renderLoading();
 
     try {
-      const data = await GitHubService.fetchRepoSize(repoDetails.owner, repoDetails.repo, token);
-      UIManager.renderSize(data.name, data.size);
+      const data = await GitHubService.fetchRepoDetails(repoDetails.owner, repoDetails.repo, token);
+      UIManager.renderDetails(data);
     } catch (apiError) {
-      if (apiError.status) {
+      if (apiError.name === 'AbortError') {
+        UIManager.renderError('Request timed out. Please try again.');
+      } else if (apiError.status) {
         await handleApiError(apiError);
       } else {
         throw apiError;
@@ -274,11 +369,10 @@ if (typeof document !== 'undefined') {
 if (typeof module !== 'undefined') {
   module.exports = {
     formatBytes,
-    displayError: UIManager.renderError.bind(UIManager), // Alias for backward compat in tests
-    displaySize: UIManager.renderSize.bind(UIManager), // Alias for backward compat in tests
+    displayError: UIManager.renderError.bind(UIManager), // Alias
+    displaySize: UIManager.renderDetails.bind(UIManager), // Update Alias
     init,
     setupDOM,
-    // Expose internals if needed for advanced testing
     UIManager,
     GitHubService,
     StorageService
