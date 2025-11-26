@@ -1,14 +1,20 @@
 const contentDiv = document.getElementById('content');
+const settingsToggle = document.getElementById('settings-toggle');
+const settingsPanel = document.getElementById('settings-panel');
+const patInput = document.getElementById('pat-input');
+const saveBtn = document.getElementById('save-token');
+const clearBtn = document.getElementById('clear-token');
+const settingsMsg = document.getElementById('settings-msg');
+
+// Browser namespace shim
+const api = (typeof browser !== 'undefined') ? browser : chrome;
 
 function formatBytes(bytes, decimals = 2) {
   if (bytes === 0) return '0 Bytes';
-
   const k = 1024;
   const dm = decimals < 0 ? 0 : decimals;
   const sizes = ['Bytes', 'KB', 'MB', 'GB', 'TB', 'PB', 'EB', 'ZB', 'YB'];
-
   const i = Math.floor(Math.log(bytes) / Math.log(k));
-
   return parseFloat((bytes / Math.pow(k, i)).toFixed(dm)) + ' ' + sizes[i];
 }
 
@@ -18,8 +24,6 @@ function displayError(message) {
 
 function displaySize(repoName, sizeInKb) {
   const bytes = sizeInKb * 1024;
-  
-  // Calculate different units for display
   const sizeKB = (bytes / 1024).toFixed(2) + " KB";
   const sizeMB = (bytes / (1024 * 1024)).toFixed(2) + " MB";
   const sizeGB = (bytes / (1024 * 1024 * 1024)).toFixed(2) + " GB";
@@ -36,13 +40,6 @@ function displaySize(repoName, sizeInKb) {
   `;
   contentDiv.innerHTML = html;
 }
-
-// Browser namespace shim for Chrome/Firefox compatibility
-const api = (typeof browser !== 'undefined') ? browser : chrome;
-
-// If using chrome namespace, tabs.query takes a callback. If browser, it returns a promise.
-// We'll wrap it to be consistent if needed, or just use the callback style which works in both (Firefox supports chrome.* callbacks too).
-// However, let's try to use the Promise based approach if 'browser' is defined.
 
 function getActiveTab() {
   return new Promise((resolve, reject) => {
@@ -61,6 +58,54 @@ function getActiveTab() {
     }
   });
 }
+
+function getStoredToken() {
+  return new Promise((resolve) => {
+    api.storage.sync.get(['github_pat'], (result) => {
+      resolve(result.github_pat);
+    });
+  });
+}
+
+function showMsg(msg, isError = false) {
+  settingsMsg.textContent = msg;
+  settingsMsg.className = isError ? 'error' : 'success-msg';
+  setTimeout(() => settingsMsg.textContent = '', 3000);
+}
+
+// Settings Event Listeners
+settingsToggle.addEventListener('click', (e) => {
+  e.preventDefault();
+  const isVisible = settingsPanel.style.display === 'block';
+  settingsPanel.style.display = isVisible ? 'none' : 'block';
+  if (!isVisible) {
+    getStoredToken().then(token => {
+      if (token) patInput.value = token;
+    });
+  }
+});
+
+saveBtn.addEventListener('click', () => {
+  const token = patInput.value.trim();
+  if (!token) {
+    showMsg('Token cannot be empty', true);
+    return;
+  }
+  api.storage.sync.set({ github_pat: token }, () => {
+    showMsg('Token saved!');
+    // Reload data if we are on a repo page
+    init(); 
+  });
+});
+
+clearBtn.addEventListener('click', () => {
+  api.storage.sync.remove(['github_pat'], () => {
+    patInput.value = '';
+    showMsg('Token removed');
+    init();
+  });
+});
+
 
 async function init() {
   try {
@@ -84,25 +129,37 @@ async function init() {
 
     const owner = pathParts[0];
     const repo = pathParts[1];
-    const repoFullName = `${owner}/${repo}`;
+    
+    // Check if there is a token
+    const token = await getStoredToken();
+    const headers = {};
+    if (token) {
+      headers['Authorization'] = `token ${token}`;
+    }
 
     const apiUrl = `https://api.github.com/repos/${owner}/${repo}`;
 
-    const response = await fetch(apiUrl);
+    contentDiv.innerHTML = '<div class="loading">Analyzing...</div>';
+
+    const response = await fetch(apiUrl, { headers });
     
     if (!response.ok) {
       if (response.status === 404) {
-        throw new Error("Repository not found (or private).");
+        if (!token) {
+            throw new Error("Repository not found (or private). <br><br>If private, configure PAT in Settings.");
+        } else {
+            throw new Error("Repository not found. Check permissions.");
+        }
       } else if (response.status === 403) {
         throw new Error("API Rate Limit exceeded or Forbidden.");
+      } else if (response.status === 401) {
+        throw new Error("Invalid Token. Please check Settings.");
       } else {
         throw new Error(`GitHub API Error: ${response.status}`);
       }
     }
 
     const data = await response.json();
-    
-    // API returns size in KB
     displaySize(data.full_name, data.size);
 
   } catch (error) {

@@ -4,7 +4,8 @@
   "version": "1.0",
   "description": "Displays the size of the current GitHub repository.",
   "permissions": [
-    "activeTab"
+    "activeTab",
+    "storage"
   ],
   "host_permissions": [
     "https://api.github.com/*"
