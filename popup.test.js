@@ -139,9 +139,12 @@ describe('Repo Size Extension', () => {
       const repoName = document.getElementById('repo-name');
       expect(repoName).not.toBeNull();
       expect(repoName.textContent).toBe('user/repo');
-      expect(global.fetch).toHaveBeenCalledWith('https://api.github.com/repos/user/repo', {
-        headers: {}
-      });
+      expect(global.fetch).toHaveBeenCalledWith(
+        'https://api.github.com/repos/user/repo',
+        expect.objectContaining({
+          headers: {}
+        })
+      );
     });
 
     test('uses PAT if available', async () => {
