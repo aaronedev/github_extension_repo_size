@@ -1,13 +1,7 @@
-const contentDiv = document.getElementById('content');
-const settingsToggle = document.getElementById('settings-toggle');
-const settingsPanel = document.getElementById('settings-panel');
-const patInput = document.getElementById('pat-input');
-const saveBtn = document.getElementById('save-token');
-const clearBtn = document.getElementById('clear-token');
-const settingsMsg = document.getElementById('settings-msg');
+let contentDiv, settingsToggle, settingsPanel, patInput, saveBtn, clearBtn, settingsMsg;
 
 // Browser namespace shim
-const api = (typeof browser !== 'undefined') ? browser : chrome;
+const api = (typeof browser !== 'undefined') ? browser : (typeof chrome !== 'undefined' ? chrome : null);
 
 function formatBytes(bytes, decimals = 2) {
   if (bytes === 0) return '0 Bytes';
@@ -19,6 +13,7 @@ function formatBytes(bytes, decimals = 2) {
 }
 
 function displayError(message) {
+  if (!contentDiv) return;
   contentDiv.innerHTML = '';
   const errorDiv = document.createElement('div');
   errorDiv.className = 'error';
@@ -28,6 +23,7 @@ function displayError(message) {
 }
 
 function displaySize(repoName, sizeInKb) {
+  if (!contentDiv) return;
   const bytes = sizeInKb * 1024;
   const sizeKB = (bytes / 1024).toFixed(2) + " KB";
   const sizeMB = (bytes / (1024 * 1024)).toFixed(2) + " MB";
@@ -92,6 +88,10 @@ function getActiveTab() {
 
 function getStoredToken() {
   return new Promise((resolve) => {
+    if (!api || !api.storage) {
+        resolve(null);
+        return;
+    }
     api.storage.sync.get(['github_pat'], (result) => {
       resolve(result.github_pat);
     });
@@ -99,44 +99,61 @@ function getStoredToken() {
 }
 
 function showMsg(msg, isError = false) {
+  if (!settingsMsg) return;
   settingsMsg.textContent = msg;
   settingsMsg.className = isError ? 'error' : 'success-msg';
   setTimeout(() => settingsMsg.textContent = '', 3000);
 }
 
-// Settings Event Listeners
-settingsToggle.addEventListener('click', (e) => {
-  e.preventDefault();
-  const isVisible = settingsPanel.style.display === 'block';
-  settingsPanel.style.display = isVisible ? 'none' : 'block';
-  if (!isVisible) {
-    getStoredToken().then(token => {
-      if (token) patInput.value = token;
+function setupDOM() {
+  contentDiv = document.getElementById('content');
+  settingsToggle = document.getElementById('settings-toggle');
+  settingsPanel = document.getElementById('settings-panel');
+  patInput = document.getElementById('pat-input');
+  saveBtn = document.getElementById('save-token');
+  clearBtn = document.getElementById('clear-token');
+  settingsMsg = document.getElementById('settings-msg');
+
+  // Settings Event Listeners
+  if (settingsToggle) {
+    settingsToggle.addEventListener('click', (e) => {
+      e.preventDefault();
+      const isVisible = settingsPanel.style.display === 'block';
+      settingsPanel.style.display = isVisible ? 'none' : 'block';
+      if (!isVisible) {
+        getStoredToken().then(token => {
+          if (token && patInput) patInput.value = token;
+        });
+      }
     });
   }
-});
 
-saveBtn.addEventListener('click', () => {
-  const token = patInput.value.trim();
-  if (!token) {
-    showMsg('Token cannot be empty', true);
-    return;
+  if (saveBtn) {
+    saveBtn.addEventListener('click', () => {
+      if (!patInput) return;
+      const token = patInput.value.trim();
+      if (!token) {
+        showMsg('Token cannot be empty', true);
+        return;
+      }
+      api.storage.sync.set({ github_pat: token }, () => {
+        showMsg('Token saved!');
+        // Reload data if we are on a repo page
+        init(); 
+      });
+    });
   }
-  api.storage.sync.set({ github_pat: token }, () => {
-    showMsg('Token saved!');
-    // Reload data if we are on a repo page
-    init();
-  });
-});
 
-clearBtn.addEventListener('click', () => {
-  api.storage.sync.remove(['github_pat'], () => {
-    patInput.value = '';
-    showMsg('Token removed');
-    init();
-  });
-});
-
+  if (clearBtn) {
+    clearBtn.addEventListener('click', () => {
+      api.storage.sync.remove(['github_pat'], () => {
+        if (patInput) patInput.value = '';
+        showMsg('Token removed');
+        init();
+      });
+    });
+  }
+}
 
 async function init() {
   try {
@@ -160,7 +177,7 @@ async function init() {
 
     const owner = pathParts[0];
     const repo = pathParts[1];
-
+    
     // Check if there is a token
     const token = await getStoredToken();
     const headers = {};
@@ -170,10 +187,10 @@ async function init() {
 
     const apiUrl = `https://api.github.com/repos/${owner}/${repo}`;
 
-    contentDiv.innerHTML = '<div class="loading">Analyzing...</div>';
+    if (contentDiv) contentDiv.innerHTML = '<div class="loading">Analyzing...</div>';
 
     const response = await fetch(apiUrl, { headers });
-
+    
     if (!response.ok) {
       if (response.status === 404) {
         if (!token) {
@@ -198,4 +215,21 @@ async function init() {
   }
 }
 
-document.addEventListener('DOMContentLoaded', init);
+// Initialize on load
+if (typeof document !== 'undefined') {
+    document.addEventListener('DOMContentLoaded', () => {
+        setupDOM();
+        init();
+    });
+}
+
+// Export for testing
+if (typeof module !== 'undefined') {
+  module.exports = {
+    formatBytes,
+    displayError,
+    displaySize,
+    init,
+    setupDOM,
+  };
+}
