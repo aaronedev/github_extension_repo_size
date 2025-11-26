@@ -37,10 +37,10 @@ describe('Repo Size Extension', () => {
         <div id="settings-msg"></div>
       </div>
     `;
-    
+
     // Reset Mocks
     jest.clearAllMocks();
-    
+
     // Setup global vars in popup.js
     setupDOM();
   });
@@ -68,7 +68,7 @@ describe('Repo Size Extension', () => {
       displayError('Test Error');
       const content = document.getElementById('content');
       const errorDiv = content.querySelector('.error');
-      
+
       expect(errorDiv).not.toBeNull();
       expect(errorDiv.textContent).toBe('Test Error');
     });
@@ -76,7 +76,8 @@ describe('Repo Size Extension', () => {
     test('handles newlines in error message', () => {
       displayError('Line 1\nLine 2');
       const errorDiv = document.querySelector('.error');
-      expect(errorDiv.style.whiteSpace).toBe('pre-wrap');
+      // Style is now handled by CSS class, so we just verify the content and class existence
+      expect(errorDiv.className).toBe('error');
       expect(errorDiv.textContent).toBe('Line 1\nLine 2');
     });
   });
@@ -85,19 +86,19 @@ describe('Repo Size Extension', () => {
     test('displays repo size correctly', () => {
       const repoName = 'user/repo';
       const sizeInKb = 1024; // 1 MB
-      
+
       displaySize(repoName, sizeInKb);
-      
+
       const content = document.getElementById('content');
       expect(content.querySelector('#repo-name').textContent).toBe(repoName);
-      
+
       const values = content.querySelectorAll('.value');
       // 1024 KB = 1048576 Bytes
       expect(values[0].textContent).toBe('1,048,576 Bytes'); // Raw
       expect(values[1].textContent).toBe('1024.00 KB'); // KB
       expect(values[2].textContent).toBe('1.00 MB'); // MB
       expect(values[3].textContent).toBe('0.00 GB'); // GB
-      
+
       // Best fit
       expect(values[4].textContent).toBe('1 MB');
     });
@@ -106,18 +107,18 @@ describe('Repo Size Extension', () => {
   describe('init', () => {
     test('shows error if no active tab found', async () => {
       chrome.tabs.query.mockImplementation((obj, cb) => cb([]));
-      
+
       await init();
-      
+
       const errorDiv = document.querySelector('.error');
       expect(errorDiv.textContent).toBe('No active tab found.');
     });
 
     test('shows error if not a GitHub url', async () => {
         chrome.tabs.query.mockImplementation((obj, cb) => cb([{ url: 'https://google.com' }]));
-        
+
         await init();
-        
+
         const errorDiv = document.querySelector('.error');
         expect(errorDiv.textContent).toBe('Not a GitHub repository.');
     });
@@ -125,7 +126,7 @@ describe('Repo Size Extension', () => {
     test('fetches and displays size for valid public repo', async () => {
       chrome.tabs.query.mockImplementation((obj, cb) => cb([{ url: 'https://github.com/user/repo' }]));
       chrome.storage.sync.get.mockImplementation((keys, cb) => cb({})); // No token
-      
+
       global.fetch.mockResolvedValue({
         ok: true,
         json: async () => ({ full_name: 'user/repo', size: 500 })
@@ -142,7 +143,7 @@ describe('Repo Size Extension', () => {
     test('uses PAT if available', async () => {
       chrome.tabs.query.mockImplementation((obj, cb) => cb([{ url: 'https://github.com/user/private-repo' }]));
       chrome.storage.sync.get.mockImplementation((keys, cb) => cb({ github_pat: 'secret_token' }));
-      
+
       global.fetch.mockResolvedValue({
         ok: true,
         json: async () => ({ full_name: 'user/private-repo', size: 100 })
@@ -151,7 +152,7 @@ describe('Repo Size Extension', () => {
       await init();
 
       expect(global.fetch).toHaveBeenCalledWith(
-        expect.stringContaining('repos/user/private-repo'), 
+        expect.stringContaining('repos/user/private-repo'),
         expect.objectContaining({
           headers: { 'Authorization': 'token secret_token' }
         })
@@ -161,7 +162,7 @@ describe('Repo Size Extension', () => {
     test('handles 404 (Private/Not Found) without token', async () => {
       chrome.tabs.query.mockImplementation((obj, cb) => cb([{ url: 'https://github.com/user/unknown' }]));
       chrome.storage.sync.get.mockImplementation((keys, cb) => cb({}));
-      
+
       global.fetch.mockResolvedValue({
         ok: false,
         status: 404
@@ -177,7 +178,7 @@ describe('Repo Size Extension', () => {
     test('handles 403 (Rate Limit)', async () => {
       chrome.tabs.query.mockImplementation((obj, cb) => cb([{ url: 'https://github.com/user/repo' }]));
       chrome.storage.sync.get.mockImplementation((keys, cb) => cb({}));
-      
+
       global.fetch.mockResolvedValue({
         ok: false,
         status: 403
